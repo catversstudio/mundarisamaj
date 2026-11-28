@@ -111,7 +111,7 @@
     "@media(prefers-reduced-motion:reduce){.vglow{animation:none}}" +
     ".vframe{position:relative;z-index:1;padding-top:56.25%;background:#000;border-radius:14px;overflow:hidden}" +
     "@media(max-width:699px){.vframe-wrap{margin-left:calc(50% - 50vw + 12px);margin-right:calc(50% - 50vw + 12px)}}" +
-    ".vframe.pin{position:fixed;top:8px;left:12px;right:12px;width:auto;margin:0;border-radius:14px;z-index:90;box-shadow:0 8px 22px rgba(0,0,0,.5)}" +
+    ".vframe.pin{position:fixed;top:0;left:0;right:0;width:auto;margin:0;border-radius:0;z-index:90;box-shadow:0 8px 22px rgba(0,0,0,.5)}" +
     ".vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}" +
     ".vw-title{margin:14px 0 10px;font-size:1.25rem;line-height:1.3;color:#f1f1f1;letter-spacing:0!important}" +
     ".vw-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}" +

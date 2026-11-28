@@ -523,7 +523,45 @@
      gets a ✕ inside its card; clicking anywhere outside the card,
      or pressing Esc, closes it. The blurred shade and the frozen
      background come from the stylesheets. */
-  function menuBehaviour() {
+  function headerBehaviour() {
+    /* The site header is sticky and alive: it slides away while the
+       reader scrolls down and comes back the moment they scroll up
+       (the owner's order). The logo mark has no background disc and
+       turns slowly. One shared style + one scroll listener cover the
+       inner-page masthead and the homepage masthead alike. */
+    if (!document.getElementById("msa-head-style")) {
+      var st = document.createElement("style");
+      st.id = "msa-head-style";
+      st.textContent =
+        ".newmast,header.mast{position:sticky!important;top:0;z-index:120;transition:transform .34s ease}" +
+        ".newmast.headhide,header.mast.headhide{transform:translateY(-110%)}" +
+        ".newbrand img{animation:msa-logospin 26s linear infinite}" +
+        "header.mast .brandmark .seal{background:transparent!important;color:#e65330}" +
+        "header.mast .brandmark .seal svg{animation:msa-logospin 26s linear infinite}" +
+        "@keyframes msa-logospin{to{transform:rotate(360deg)}}" +
+        "@media (prefers-reduced-motion: reduce){.newbrand img,header.mast .brandmark .seal svg{animation:none}}";
+      document.head.appendChild(st);
+    }
+    if (window.__msaHeadInit) return;
+    window.__msaHeadInit = true;
+    var lastY = window.scrollY || 0, ticking = false;
+    window.addEventListener("scroll", function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        var head = document.querySelector(".newmast, header.mast");
+        if (!head) return;
+        var y = window.scrollY || 0;
+        if (head.querySelector("details[open]") || y < 120) head.classList.remove("headhide");
+        else if (y > lastY + 5) head.classList.add("headhide");
+        else if (y < lastY - 5) head.classList.remove("headhide");
+        lastY = y;
+      });
+    }, { passive: true });
+  }
+
+function menuBehaviour() {
     document.querySelectorAll(".newmenu, .mobilemenu").forEach(function (d) {
       var nav = d.querySelector("nav");
       if (nav && !nav.querySelector(".menux")) {
@@ -576,8 +614,8 @@
 
   autoCancelDeletion();
   noteLogin();
-  menuBehaviour();
-  setTimeout(menuBehaviour, 1500);
-  setTimeout(menuBehaviour, 3500);
+  menuBehaviour(); headerBehaviour();
+  setTimeout(function () { menuBehaviour(); headerBehaviour(); }, 1500);
+  setTimeout(function () { menuBehaviour(); headerBehaviour(); }, 3500);
   try { window.dispatchEvent(new CustomEvent("ms-account-ready")); } catch (e) { /* ignore */ }
 })();

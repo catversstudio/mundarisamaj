@@ -533,10 +533,10 @@
       var st = document.createElement("style");
       st.id = "msa-head-style";
       st.textContent =
-        ".newmast,header.mast{position:sticky!important;top:10px;z-index:120;transition:transform .34s ease;margin:10px 12px 0;border-radius:18px;border:1px solid rgba(32,33,30,.13);box-shadow:0 12px 32px rgba(20,20,18,.14)}" +
-        ".newmast{background:rgba(248,247,243,.88);backdrop-filter:blur(12px) saturate(1.5);-webkit-backdrop-filter:blur(12px) saturate(1.5)}" +
-        "header.mast{background:rgba(247,246,241,.88);backdrop-filter:blur(12px) saturate(1.5);-webkit-backdrop-filter:blur(12px) saturate(1.5)}" +
-        "body.ytpage .newmast{border-color:rgba(255,255,255,.14);box-shadow:0 12px 32px rgba(0,0,0,.5)}" +
+        ".newmast,header.mast{position:sticky!important;top:10px;z-index:120;transition:transform .34s ease;margin:10px 12px 0;border-radius:20px;border:0;box-shadow:9px 9px 20px rgba(163,158,140,.5),-9px -9px 20px rgba(255,255,255,.95)}" +
+        ".newmast{background:#f4f2ec}" +
+        "header.mast{background:#f4f2ec}" +
+        "body.ytpage .newmast{box-shadow:0 12px 28px rgba(0,0,0,.55)}" +
         ".newmast.headhide,header.mast.headhide{transform:translateY(-150%)}" +
         ".newbrand img{animation:msa-logospin 26s linear infinite}" +
         "header.mast .brandmark .seal{background:transparent!important;color:#e65330}" +

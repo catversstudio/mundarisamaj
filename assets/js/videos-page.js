@@ -889,7 +889,10 @@
       try { history.pushState({}, "", location.pathname); } catch (e) {}
     }
   }
-  document.getElementById("vback").addEventListener("click", function () { closeWatch(true); });
+  document.getElementById("vback").addEventListener("click", function () {
+    if (window.__MSV_SINGLE__) { location.href = "/media/videos/"; return; }
+    closeWatch(true);
+  });
   document.addEventListener("click", function (e) {
     var a = e.target.closest ? e.target.closest("a[data-yt]") : null;
     if (!a) return;
@@ -898,6 +901,10 @@
     for (var i = 0; i < DATA.length; i++) if (DATA[i][0] === id) { v = DATA[i]; break; }
     if (!v) return;
     e.preventDefault();
+    if (window.__MSV_SINGLE__) {
+      location.href = v[5] ? "/media/videos/" + v[5] : "/media/videos/?v=" + v[0];
+      return;
+    }
     openWatch(v, true);
   });
   window.addEventListener("popstate", function () {
@@ -928,6 +935,17 @@
   if (startId) {
     for (var i = 0; i < DATA.length; i++) {
       if (DATA[i][0] === startId && !DATA[i][5]) { openWatch(DATA[i], false); break; }
+    }
+  }
+
+  // Single-video pages: the site's own video pages carry their video id
+  // in window.__MSV_SINGLE__ and open it directly in this watch view, so
+  // they get the same player, title, views, likes, channel row with
+  // follow, comments and suggestions as the Videos hub.
+  var singleId = window.__MSV_SINGLE__;
+  if (singleId) {
+    for (var k = 0; k < DATA.length; k++) {
+      if (DATA[k][0] === singleId) { openWatch(DATA[k], false); break; }
     }
   }
 })();

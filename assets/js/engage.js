@@ -299,6 +299,7 @@
       if (r.data && r.data.ok) {
         setLiked(!!r.data.liked);
         renderLikeState(r.data.likes);
+        if (r.data.liked) { likeBtn.classList.remove("pop"); void likeBtn.offsetWidth; likeBtn.classList.add("pop"); }
       } else if (r.data && r.data.error === "login_required") {
         openLogin();
       }

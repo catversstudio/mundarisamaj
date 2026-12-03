@@ -128,6 +128,9 @@
     ".vact{border:0;background:#272727;color:#f1f1f1;border-radius:999px;" +
     "padding:8px 15px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none}" +
     ".vact.liked{background:#e65330;color:#fff}" +
+    ".vact.pop{animation:vElastic .55s cubic-bezier(.34,1.4,.64,1)}" +
+    "@keyframes vElastic{0%{transform:scale(1,1)}25%{transform:scale(1.22,.76)}45%{transform:scale(.88,1.16)}65%{transform:scale(1.09,.93)}82%{transform:scale(.97,1.04)}100%{transform:scale(1,1)}}" +
+    "@media (prefers-reduced-motion: reduce){.vact.pop{animation:none}}" +
     ".vw-credit{color:#aaa;font-size:.85rem;margin:12px 0 0;line-height:1.5}" +
     ".vw-views{color:#f1f1f1;font-weight:500}" +
     ".vw-likes{color:#aaa;font-size:.82rem}" +
@@ -815,6 +818,7 @@
         if (typeof r.data.likes === "number") likeState.likes = r.data.likes;
         setLiked(slugOf(cur), likeState.liked);
         paintLike();
+        if (likeState.liked) { likeBtn.classList.remove("pop"); void likeBtn.offsetWidth; likeBtn.classList.add("pop"); }
       } else if (r.data && r.data.error === "login_required") { openLogin(); }
     } catch (e) { /* offline */ }
   });

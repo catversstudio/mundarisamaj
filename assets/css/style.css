@@ -1045,6 +1045,8 @@ footer .copy{width:min(1120px,92%);margin-left:auto;margin-right:auto}
   .eg-like:active{transform:scale(.93)}
   .eg-like.liked .eg-heart{animation:heartPop .5s var(--ease-back)}
   @keyframes heartPop{0%{transform:scale(1)}35%{transform:scale(1.55) rotate(-10deg)}60%{transform:scale(.9) rotate(4deg)}100%{transform:scale(1.2)}}
+  .eg-like.pop{animation:egElastic .55s cubic-bezier(.34,1.4,.64,1)}
+  @keyframes egElastic{0%{transform:scale(1,1)}25%{transform:scale(1.16,.8)}45%{transform:scale(.9,1.13)}65%{transform:scale(1.07,.95)}82%{transform:scale(.98,1.03)}100%{transform:scale(1,1)}}
   .eg-like.liked::after{content:"";position:absolute;inset:-2px;border-radius:99px;border:2px solid var(--sun);opacity:0;pointer-events:none;animation:ringOut .55s ease-out}
   @keyframes ringOut{0%{opacity:.9;transform:scale(.96)}100%{opacity:0;transform:scale(1.18)}}
 

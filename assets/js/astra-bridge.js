@@ -154,7 +154,194 @@
     });
   }
 
-  function ensure() { addBand(); addAccountLink(); addCats(); heroStart(); }
+  /* Silk page: the hero photo hangs like a cloth. It is pinned
+     along the top, stirs gently in a breeze, and a visitor can
+     grab and pull it with a finger or the mouse — the fabric
+     stretches, swings and settles back (the owner's pick from
+     the FAROS-style effects reel, 3 Dec 2026). The slideshow
+     keeps running underneath: when the photo changes, the cloth
+     takes the new photo as its fabric. If anything fails — no
+     canvas, the photo cannot be drawn, reduced motion — the
+     plain photo simply stays, exactly as before. */
+  var silkOn = false, silkTries = 0;
+  function silkStart() {
+    if (silkOn) return;
+    var img = document.querySelector("section.front img.plate");
+    if (!img || !img.parentNode) return;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var parent = img.parentNode;
+    var W = img.offsetWidth, H = img.offsetHeight;
+    if (W < 200 || H < 120) { // hero not laid out yet — retry a few times
+      if (silkTries++ < 12) setTimeout(silkStart, 400);
+      return;
+    }
+    silkOn = true;
+
+    var canvas = document.createElement("canvas");
+    canvas.className = "silk-cloth";
+    canvas.setAttribute("aria-hidden", "true");
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.cssText = "position:absolute;left:" + img.offsetLeft + "px;top:" + img.offsetTop +
+      "px;width:" + W + "px;height:" + H + "px;z-index:3;touch-action:pan-y;cursor:grab;border-radius:inherit";
+    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+    parent.appendChild(canvas);
+    var ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    var COLS = 22, ROWS = 14;
+    var sx = W / COLS, sy = H / ROWS;
+    var pts = [], cons = [];
+    function P(x, y, pinned) { return { x: x, y: y, px: x, py: y, ox: x, oy: y, pin: pinned }; }
+    for (var r = 0; r <= ROWS; r++) for (var c = 0; c <= COLS; c++)
+      pts.push(P(c * sx, r * sy, r === 0));
+    function idx(c, r) { return r * (COLS + 1) + c; }
+    for (var r2 = 0; r2 <= ROWS; r2++) for (var c2 = 0; c2 <= COLS; c2++) {
+      if (c2 < COLS) cons.push([idx(c2, r2), idx(c2 + 1, r2), sx]);
+      if (r2 < ROWS) cons.push([idx(c2, r2), idx(c2, r2 + 1), sy]);
+    }
+
+    var tex = null, texReady = false;
+    function loadTex(src) {
+      var t = new Image();
+      t.crossOrigin = "anonymous";
+      t.onload = function () {
+        tex = t; texReady = true;
+        img.style.visibility = "hidden";
+      };
+      t.onerror = function () { if (!texReady) { canvas.remove(); img.style.visibility = ""; silkOn = false; } };
+      t.src = src;
+    }
+    loadTex(img.getAttribute("src") || img.src);
+    new MutationObserver(function () { loadTex(img.getAttribute("src") || img.src); })
+      .observe(img, { attributes: true, attributeFilter: ["src"] });
+
+    var drag = null;
+    function toLocal(e) {
+      var b = canvas.getBoundingClientRect();
+      return { x: e.clientX - b.left, y: e.clientY - b.top };
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      var m = toLocal(e), best = null, bd = 1e9;
+      for (var i = 0; i < pts.length; i++) {
+        var d = (pts[i].x - m.x) * (pts[i].x - m.x) + (pts[i].y - m.y) * (pts[i].y - m.y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      drag = { i: best, x: m.x, y: m.y };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = "grabbing";
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var m = toLocal(e);
+      drag.x = m.x; drag.y = m.y;
+    });
+    function endDrag() { drag = null; canvas.style.cursor = "grab"; }
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    var visible = true;
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) {
+      visible = en[0].isIntersecting;
+    }, { threshold: 0.02 }).observe(canvas);
+
+    function tri(x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
+      var mx = (x0 + x1 + x2) / 3, my = (y0 + y1 + y2) / 3, g = 0.35;
+      x0 += (x0 > mx ? g : -g) * 0.5;
+      y0 += (y0 > my ? g : -g) * 0.5;
+      x1 += (x1 > mx ? g : -g) * 0.5;
+      y1 += (y1 > my ? g : -g) * 0.5;
+      x2 += (x2 > mx ? g : -g) * 0.5;
+      y2 += (y2 > my ? g : -g) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.closePath(); ctx.clip();
+      var den = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1);
+      if (!den) return;
+      var a = (x0 * (v1 - v2) + x1 * (v2 - v0) + x2 * (v0 - v1)) / den;
+      var b = (y0 * (v1 - v2) + y1 * (v2 - v0) + y2 * (v0 - v1)) / den;
+      var cc = (x0 * (u2 - u1) + x1 * (u0 - u2) + x2 * (u1 - u0)) / den;
+      var dd = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / den;
+      var ee = (x0 * (u1 * v2 - u2 * v1) + x1 * (u2 * v0 - u0 * v2) + x2 * (u0 * v1 - u1 * v0)) / den;
+      var ff = (y0 * (u1 * v2 - u2 * v1) + y1 * (u2 * v0 - u0 * v2) + y2 * (u0 * v1 - u1 * v0)) / den;
+      ctx.setTransform(a * dpr, b * dpr, cc * dpr, dd * dpr, ee * dpr, ff * dpr);
+      ctx.drawImage(tex, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    var t0 = Date.now();
+    function frame() {
+      requestAnimationFrame(frame);
+      if (!texReady || !visible || document.hidden) return;
+      var t = (Date.now() - t0) / 1000;
+      var wind = Math.sin(t * 0.9) * 0.05 + Math.sin(t * 2.3) * 0.02;
+      var i, p;
+      for (i = 0; i < pts.length; i++) {
+        p = pts[i];
+        if (p.pin) { p.x = p.ox; p.y = p.oy; p.px = p.ox; p.py = p.oy; continue; }
+        var depth = p.oy / H;
+        var fx = wind * depth * (0.6 + 0.4 * Math.sin(t * 1.7 + p.ox * 0.02));
+        var vx = (p.x - p.px) * 0.965, vy = (p.y - p.py) * 0.965;
+        p.px = p.x; p.py = p.y;
+        p.x += vx + fx;
+        p.y += vy + 0.42;
+      }
+      if (drag) {
+        var dp = pts[drag.i];
+        dp.x += (drag.x - dp.x) * 0.6;
+        dp.y += (drag.y - dp.y) * 0.6;
+        dp.px = dp.x; dp.py = dp.y;
+        for (i = 0; i < pts.length; i++) {
+          if (i === drag.i) continue;
+          var ddx = pts[i].ox - dp.ox, ddy = pts[i].oy - dp.oy;
+          var dist = Math.sqrt(ddx * ddx + ddy * ddy);
+          var R = sx * 3.2;
+          if (dist < R && !pts[i].pin) {
+            var k = (1 - dist / R) * 0.28;
+            pts[i].x += (drag.x - dp.ox) * k * 0.4;
+            pts[i].y += (drag.y - dp.oy) * k * 0.4;
+          }
+        }
+      }
+      for (var it = 0; it < 2; it++) for (i = 0; i < cons.length; i++) {
+        var c1 = pts[cons[i][0]], c2p = pts[cons[i][1]], rest = cons[i][2];
+        var dx = c2p.x - c1.x, dy = c2p.y - c1.y;
+        var d = Math.sqrt(dx * dx + dy * dy) || 0.0001;
+        var diff = (d - rest) / d * 0.5;
+        if (!c1.pin) { c1.x += dx * diff; c1.y += dy * diff; }
+        if (!c2p.pin) { c2p.x -= dx * diff; c2p.y -= dy * diff; }
+      }
+      var iw = tex.naturalWidth || tex.width, ih = tex.naturalHeight || tex.height;
+      ctx.clearRect(0, 0, W, H);
+      for (var r3 = 0; r3 < ROWS; r3++) for (var c3 = 0; c3 < COLS; c3++) {
+        var p0 = pts[idx(c3, r3)], p1 = pts[idx(c3 + 1, r3)], p2 = pts[idx(c3, r3 + 1)], p3 = pts[idx(c3 + 1, r3 + 1)];
+        var u0 = c3 / COLS * iw, u1 = (c3 + 1) / COLS * iw;
+        var v0 = r3 / ROWS * ih, v1 = (r3 + 1) / ROWS * ih;
+        ctx.save();
+        tri(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, u0, v0, u1, v0, u0, v1);
+        ctx.restore();
+        ctx.save();
+        tri(p1.x, p1.y, p3.x, p3.y, p2.x, p2.y, u1, v0, u1, v1, u0, v1);
+        ctx.restore();
+      }
+    }
+    requestAnimationFrame(frame);
+
+    var rzT = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(rzT);
+      rzT = setTimeout(function () {
+        canvas.remove();
+        img.style.visibility = "";
+        silkOn = false;
+        silkStart();
+      }, 250);
+    });
+    window.__SILK__ = { points: pts, canvas: canvas };
+  }
+
+  function ensure() { addBand(); addAccountLink(); addCats(); heroStart(); silkStart(); }
   function init() {
     var font = document.createElement("link");
     font.rel = "stylesheet";

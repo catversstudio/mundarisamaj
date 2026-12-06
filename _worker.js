@@ -395,6 +395,23 @@ async function sbListComments(env, slug, page, per, viewerId) {
   });
 }
 
+// Total rows behind any PostgREST query, read from the content-range
+// header — the same trick sbCountComments uses for one page's comments.
+async function sbCount(env, pathAndQuery) {
+  const r = await fetch(sbRest(env) + pathAndQuery, {
+    headers: {
+      apikey: sbKey(env),
+      authorization: "Bearer " + sbKey(env),
+      prefer: "count=exact",
+      range: "0-0",
+    },
+  });
+  if (!r.ok) return 0;
+  const cr = r.headers.get("content-range") || "";
+  const total = parseInt(cr.split("/")[1] || "0", 10);
+  return Number.isFinite(total) ? total : 0;
+}
+
 async function sbCountComments(env, slug) {
   const r = await fetch(sbRest(env) +
     "/comments?select=id&slug=eq." + encodeURIComponent(slug) + "&status=eq.live",
@@ -844,6 +861,14 @@ async function apiEngagePost(request, env) {
     return json({ ok: false, error: "login_required", message: "Please login to interact with us." }, 401);
   }
 
+  // A blocked account (an admin moderation decision, see the Users
+  // section of the panel) can still read everything, but cannot like,
+  // comment or follow until it is unblocked.
+  if (sbUser && (action === "like" || action === "unlike" || action === "comment" ||
+      action === "follow" || action === "unfollow") && await userBlocked(env, userId)) {
+    return json({ ok: false, error: "account_blocked", message: "This account cannot like, comment or follow right now." }, 403);
+  }
+
   if (action === "follow" || action === "unfollow") {
     const channel = String(body.channel || "").trim().slice(0, 120);
     if (!channel) return json({ ok: false, error: "channel_required" }, 400);
@@ -1082,6 +1107,256 @@ async function adminBackupEngagement(env) {
       "content-disposition": "attachment; filename=\"engagement-backup.json\"",
     },
   });
+}
+
+/* ---- reader users, announcements, reports (owner's order, 4 Dec 2026) ----
+   Three panel sections modelled on a standard admin feature list:
+   Users (the website's reader accounts, with a moderation block),
+   Announcements (one slim banner notice at a time, site-wide) and
+   Reports (engagement totals and the busiest pages). The block list
+   and the announcements live in D1; reader accounts themselves stay
+   in Supabase, exactly where sign-in already keeps them. */
+
+let _siteTablesReady = false;
+async function ensureSiteTables(env) {
+  if (_siteTablesReady) return;
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS blocked_users (user_id TEXT PRIMARY KEY, reason TEXT, created_at INTEGER)"
+  ).run();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS announcements (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, url TEXT, active INTEGER DEFAULT 0, created_at INTEGER)"
+  ).run();
+  _siteTablesReady = true;
+}
+
+async function userBlocked(env, userId) {
+  if (!userId) return false;
+  await ensureSiteTables(env);
+  const row = await env.DB.prepare(
+    "SELECT user_id FROM blocked_users WHERE user_id = ?"
+  ).bind(userId).first();
+  return !!row;
+}
+
+/* ---- Users ---- */
+
+async function adminUsersList(env) {
+  if (!supabaseReady(env)) {
+    return jsonAdmin({ ok: false, error: "users_unavailable",
+      message: "User accounts are unavailable right now." }, 503);
+  }
+  const key = env.SUPABASE_SERVICE_KEY;
+  let authUsers = [];
+  try {
+    const r = await fetch(sbBase(env) + "/auth/v1/admin/users?per_page=1000", {
+      headers: { apikey: key, authorization: "Bearer " + key },
+    });
+    if (!r.ok) throw new Error("auth_" + r.status);
+    const data = await r.json();
+    authUsers = Array.isArray(data) ? data : (data.users || []);
+  } catch (e) {
+    return jsonAdmin({ ok: false, error: "users_unavailable",
+      message: "User accounts are unavailable right now." }, 503);
+  }
+  let profiles = [];
+  try {
+    profiles = await sbFetch(env,
+      "/profiles?select=id,username,display_name,avatar_data,updated_at&limit=1000") || [];
+  } catch (e) { /* profiles are an enrichment — the auth list still shows */ }
+  const byId = new Map();
+  for (const p of profiles) byId.set(p.id, p);
+  await ensureSiteTables(env);
+  const blockedRows = await env.DB.prepare("SELECT user_id FROM blocked_users").all();
+  const blocked = new Set((blockedRows.results || []).map((r) => r.user_id));
+  // The worker's own sign-in record (time + IP, from the login_log
+  // table the account endpoints keep) wins over Supabase's
+  // last_sign_in_at when both exist.
+  const logins = new Map();
+  try {
+    const lr = await env.DB.prepare("SELECT user_id, ip, at FROM login_log").all();
+    for (const r of lr.results || []) logins.set(r.user_id, r);
+  } catch (e) { /* the table appears with the first recorded login */ }
+  const users = authUsers.map((u) => {
+    const p = byId.get(u.id) || {};
+    const meta = u.user_metadata || {};
+    const own = logins.get(u.id);
+    return {
+      id: u.id,
+      email: u.email || "",
+      username: p.username || "",
+      display_name: p.display_name || meta.full_name || meta.name || "",
+      member_since: u.created_at || null,
+      last_login: own ? { at: own.at, ip: own.ip || "" }
+        : (u.last_sign_in_at ? { at: u.last_sign_in_at, ip: "" } : null),
+      has_photo: !!p.avatar_data,
+      blocked: blocked.has(u.id),
+    };
+  });
+  users.sort((a, b) => String(b.member_since || "").localeCompare(String(a.member_since || "")));
+  return jsonAdmin({ ok: true, users });
+}
+
+async function adminUserBlock(request, env, unblock) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const userId = String(body.user_id || "").trim();
+  if (!userId) return jsonAdmin({ ok: false, error: "user_required" }, 400);
+  await ensureSiteTables(env);
+  if (unblock) {
+    await env.DB.prepare("DELETE FROM blocked_users WHERE user_id = ?").bind(userId).run();
+    return jsonAdmin({ ok: true, user_id: userId, blocked: false });
+  }
+  await env.DB.prepare(
+    "INSERT INTO blocked_users (user_id, reason, created_at) VALUES (?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET reason = excluded.reason"
+  ).bind(userId, String(body.reason || "").slice(0, 200), Date.now()).run();
+  return jsonAdmin({ ok: true, user_id: userId, blocked: true });
+}
+
+/* ---- Announcements ---- */
+
+async function adminAnnouncementsList(env) {
+  await ensureSiteTables(env);
+  const res = await env.DB.prepare(
+    "SELECT id, text, url, active, created_at FROM announcements ORDER BY id DESC"
+  ).all();
+  return jsonAdmin({ ok: true, items: res.results || [] });
+}
+
+function announcementFields(body) {
+  const text = String(body.text || "").trim().slice(0, 300);
+  let url = String(body.url || "").trim().slice(0, 500);
+  if (url && !/^https?:\/\//i.test(url)) url = "";
+  return { text, url: url || null };
+}
+
+async function adminAnnouncementCreate(request, env) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const f = announcementFields(body);
+  if (!f.text) return jsonAdmin({ ok: false, error: "text_required" }, 400);
+  await ensureSiteTables(env);
+  const ins = await env.DB.prepare(
+    "INSERT INTO announcements (text, url, active, created_at) VALUES (?, ?, 0, ?)"
+  ).bind(f.text, f.url, Date.now()).run();
+  return jsonAdmin({ ok: true, id: ins && ins.meta ? ins.meta.last_row_id : null }, 201);
+}
+
+async function adminAnnouncementUpdate(request, env) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const id = parseInt(body.id, 10);
+  if (!id) return jsonAdmin({ ok: false, error: "id_required" }, 400);
+  const f = announcementFields(body);
+  if (!f.text) return jsonAdmin({ ok: false, error: "text_required" }, 400);
+  await ensureSiteTables(env);
+  const existing = await env.DB.prepare("SELECT id FROM announcements WHERE id = ?").bind(id).first();
+  if (!existing) return jsonAdmin({ ok: false, error: "not_found" }, 404);
+  await env.DB.prepare(
+    "UPDATE announcements SET text = ?, url = ? WHERE id = ?"
+  ).bind(f.text, f.url, id).run();
+  return jsonAdmin({ ok: true, id });
+}
+
+async function adminAnnouncementActivate(request, env) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const id = parseInt(body.id, 10);
+  if (!id) return jsonAdmin({ ok: false, error: "id_required" }, 400);
+  await ensureSiteTables(env);
+  const existing = await env.DB.prepare("SELECT id FROM announcements WHERE id = ?").bind(id).first();
+  if (!existing) return jsonAdmin({ ok: false, error: "not_found" }, 404);
+  // Only one announcement is ever live: activating one retires the rest.
+  await env.DB.prepare(
+    "UPDATE announcements SET active = CASE WHEN id = ? THEN 1 ELSE 0 END"
+  ).bind(id).run();
+  return jsonAdmin({ ok: true, id, active: true });
+}
+
+async function adminAnnouncementDeactivate(request, env) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const id = parseInt(body.id, 10);
+  if (!id) return jsonAdmin({ ok: false, error: "id_required" }, 400);
+  await ensureSiteTables(env);
+  await env.DB.prepare("UPDATE announcements SET active = 0 WHERE id = ?").bind(id).run();
+  return jsonAdmin({ ok: true, id, active: false });
+}
+
+async function adminAnnouncementDelete(request, env) {
+  const body = await readBody(request);
+  if (!body) return jsonAdmin({ ok: false, error: "bad_json" }, 400);
+  const id = parseInt(body.id, 10);
+  if (!id) return jsonAdmin({ ok: false, error: "id_required" }, 400);
+  await ensureSiteTables(env);
+  await env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(id).run();
+  return jsonAdmin({ ok: true, deleted: id });
+}
+
+// GET /api/announcement — the one live announcement, or null.
+async function apiAnnouncement(env) {
+  await ensureSiteTables(env);
+  const row = await env.DB.prepare(
+    "SELECT id, text, url FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 1"
+  ).first();
+  return json({ ok: true, announcement: row ? { id: row.id, text: row.text, url: row.url || null } : null });
+}
+
+/* ---- Reports ---- */
+
+async function adminReports(env) {
+  await ensureEngageTables(env);
+  await ensureSiteTables(env);
+  const sums = await env.DB.prepare(
+    "SELECT COALESCE(SUM(likes), 0) AS likes, COALESCE(SUM(views), 0) AS views FROM engagement"
+  ).first();
+  const frow = await env.DB.prepare("SELECT COUNT(*) AS n FROM follows").first();
+  const totals = {
+    views: sums ? sums.views || 0 : 0,
+    likes: sums ? sums.likes || 0 : 0,
+    comments: 0,
+    follows: frow ? frow.n || 0 : 0,
+  };
+  // Comments live in Supabase; if it cannot be reached the D1 totals
+  // above still return and the comment figures simply stay empty.
+  const commentsByStatus = {};
+  let latestComments = [];
+  try {
+    totals.comments = await sbCount(env, "/comments?select=id");
+    for (const st of ["live", "reported"]) {
+      commentsByStatus[st] = await sbCount(env, "/comments?select=id&status=eq." + st);
+    }
+    const rows = await sbFetch(env,
+      "/comments?select=slug,name,body,status,created_at&order=created_at.desc,id.desc&limit=10");
+    latestComments = (rows || []).map((c) => ({
+      slug: c.slug || "", name: c.name || "Reader",
+      body: String(c.body || "").slice(0, 140),
+      status: c.status || "", created_at: c.created_at || null,
+    }));
+  } catch (e) { /* comment figures unavailable this time */ }
+  const counts = new Map();
+  const withComments = async (rows) => {
+    const out = [];
+    for (const r of rows || []) {
+      if (!counts.has(r.slug)) {
+        let n = 0;
+        try { n = await sbCountComments(env, r.slug); } catch (e) { n = 0; }
+        counts.set(r.slug, n);
+      }
+      out.push({ slug: r.slug, views: r.views || 0, likes: r.likes || 0, comments: counts.get(r.slug) });
+    }
+    return out;
+  };
+  const byViews = await env.DB.prepare(
+    "SELECT slug, views, likes FROM engagement ORDER BY views DESC, likes DESC LIMIT 10"
+  ).all();
+  const byLikes = await env.DB.prepare(
+    "SELECT slug, views, likes FROM engagement ORDER BY likes DESC, views DESC LIMIT 10"
+  ).all();
+  return jsonAdmin({ ok: true, totals, commentsByStatus,
+    topByViews: await withComments(byViews.results),
+    topByLikes: await withComments(byLikes.results),
+    latestComments });
 }
 
 /* ================= Stage 3 — admin ================= */
@@ -1955,6 +2230,34 @@ async function apiAdmin(request, env, path) {
   if (path === "/api/admin/backup-engagement" && request.method === "GET") {
     return adminBackupEngagement(env);
   }
+  if (path === "/api/admin/users" && request.method === "GET") {
+    return adminUsersList(env);
+  }
+  if (path === "/api/admin/users/block" && request.method === "POST") {
+    return adminUserBlock(request, env, false);
+  }
+  if (path === "/api/admin/users/unblock" && request.method === "POST") {
+    return adminUserBlock(request, env, true);
+  }
+  if (path === "/api/admin/announcements") {
+    if (request.method === "GET") return adminAnnouncementsList(env);
+    if (request.method === "POST") return adminAnnouncementCreate(request, env);
+  }
+  if (path === "/api/admin/announcements/update" && request.method === "POST") {
+    return adminAnnouncementUpdate(request, env);
+  }
+  if (path === "/api/admin/announcements/activate" && request.method === "POST") {
+    return adminAnnouncementActivate(request, env);
+  }
+  if (path === "/api/admin/announcements/deactivate" && request.method === "POST") {
+    return adminAnnouncementDeactivate(request, env);
+  }
+  if (path === "/api/admin/announcements/delete" && request.method === "POST") {
+    return adminAnnouncementDelete(request, env);
+  }
+  if (path === "/api/admin/reports" && request.method === "GET") {
+    return adminReports(env);
+  }
   return jsonAdmin({ ok: false, error: "not_found" }, 404);
 }
 
@@ -2022,6 +2325,7 @@ export default {
             case "/api/categories": res = await apiCategories(env); break;
             case "/api/home": res = await apiHome(env, url.origin); break;
             case "/api/search": res = await apiSearch(url, env); break;
+            case "/api/announcement": res = await apiAnnouncement(env); break;
             default: res = json({ ok: false, error: "not_found" }, 404);
           }
         } catch (e) {

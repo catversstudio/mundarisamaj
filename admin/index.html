@@ -210,6 +210,15 @@ summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--green2)}
 .logrow .ua{color:var(--mut);font-size:.78rem;flex-basis:100%}
 .stars-static{color:var(--gold-deep);letter-spacing:2px;font-size:.85rem}
 
+/* ---- users / announcements / reports ---- */
+.badge.blocked{background:color-mix(in srgb,var(--danger) 12%,var(--surface));color:var(--danger-tx)}
+.rtable{width:100%;border-collapse:collapse;font-size:14px}
+.rtable th,.rtable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.rtable th{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.rtable td.num,.rtable th.num{text-align:right;font-variant-numeric:tabular-nums}
+.rtable tr:last-child td{border-bottom:0}
+.rtable td.slug{overflow-wrap:anywhere}
+
 /* ---- password visibility toggle (v91) ---- */
 .pw-wrap{position:relative;display:block}
 .pw-wrap input{padding-right:50px}
@@ -364,6 +373,9 @@ summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--green2)}
           <button type="button" data-tab="content"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span class="nl-full">Content</span><span class="nl-short">Content</span></button>
           <button type="button" data-tab="dict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="nl-full">Dictionary</span><span class="nl-short">Dictionary</span></button>
           <button type="button" data-tab="comments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nl-full">Comments</span><span class="nl-short">Comments</span></button>
+          <button type="button" data-tab="users"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="nl-full">Users</span><span class="nl-short">Users</span></button>
+          <button type="button" data-tab="announcements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="nl-full">Announcements</span><span class="nl-short">Notice</span></button>
+          <button type="button" data-tab="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="nl-full">Reports</span><span class="nl-short">Reports</span></button>
           <button type="button" data-tab="backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span class="nl-full">Backup &amp; Security</span><span class="nl-short">More</span></button>
         </nav>
         <div class="sidefoot">
@@ -555,6 +567,75 @@ summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--green2)}
           <p style="margin-top:12px"><button class="btn ghost small" type="button" id="blockAddBtn">Block this IP</button></p>
           <p class="hint" id="blockResult"></p>
         </div>
+      </div>
+
+      <!-- users tab -->
+      <div id="tab-users" class="hidden">
+        <div class="card">
+          <h2>Users</h2>
+          <p class="sub">Everyone who has created an account on the website. A blocked account
+          can still read the whole website, but cannot like, comment or follow until it is
+          unblocked. Use blocking only for repeated abuse or spam.</p>
+          <div class="searchrow">
+            <input id="userSearch" type="search" placeholder="Search by name, username or email…" aria-label="Search users">
+          </div>
+          <p style="margin-top:10px"><button class="btn ghost small" type="button" id="usersRefresh">Refresh</button></p>
+          <div id="usersList"><p class="hint">Loading…</p></div>
+          <p class="hint" id="usersCount"></p>
+        </div>
+      </div>
+
+      <!-- announcements tab -->
+      <div id="tab-announcements" class="hidden">
+        <div class="card">
+          <h2>Announcements</h2>
+          <p class="sub">The active announcement shows as a slim banner at the top of every page.
+          Only one announcement is active at a time — activating one replaces the previous one.
+          New announcements are saved inactive until you activate them.</p>
+          <div class="err" id="annErr"></div>
+          <form id="annForm">
+            <label for="annText">Announcement text</label>
+            <input id="annText" maxlength="300" placeholder="e.g. New Karam Parab photos are in the gallery" required>
+            <label for="annUrl">Link (optional)</label>
+            <input id="annUrl" type="url" placeholder="https://mundarisamaj.pages.dev/media/gallery/">
+            <p class="row" style="margin-top:14px;flex-wrap:wrap">
+              <button class="btn" type="submit" id="annSaveBtn">Add announcement</button>
+              <button class="btn ghost hidden" type="button" id="annCancelEdit">Cancel edit</button>
+            </p>
+          </form>
+          <div id="annList" style="margin-top:18px"><p class="hint">Loading…</p></div>
+        </div>
+      </div>
+
+      <!-- reports tab -->
+      <div id="tab-reports" class="hidden">
+        <div class="dash-head">
+          <h1>Reports</h1>
+          <p class="sub">How the website is being read — totals, the busiest pages and the newest comments.</p>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><span class="stat-num" id="repViews">–</span><span class="stat-lbl">Total views</span></div>
+          <div class="stat-card"><span class="stat-num" id="repLikes">–</span><span class="stat-lbl">Total likes</span></div>
+          <div class="stat-card"><span class="stat-num" id="repComments">–</span><span class="stat-lbl">Comments</span><span class="stat-sub" id="repReported"></span></div>
+          <div class="stat-card"><span class="stat-num" id="repFollows">–</span><span class="stat-lbl">Channel follows</span></div>
+        </div>
+        <div class="card">
+          <h2>Top pages by views</h2>
+          <div id="repTopViews"><p class="hint">Loading…</p></div>
+        </div>
+        <div class="card">
+          <h2>Top pages by likes</h2>
+          <div id="repTopLikes"><p class="hint">Loading…</p></div>
+        </div>
+        <div class="card">
+          <h2>Latest comments</h2>
+          <div id="repLatest"><p class="hint">Loading…</p></div>
+        </div>
+        <p class="row" style="flex-wrap:wrap">
+          <button class="btn ghost" type="button" id="repCsvBtn">Download CSV</button>
+          <button class="btn ghost" type="button" id="repRefresh">Refresh</button>
+        </p>
+        <p class="hint">The CSV holds the pages table — every page from both top lists, with its views, likes and comments.</p>
       </div>
     </div>
 
@@ -1803,6 +1884,263 @@ window.addEventListener("beforeunload", (e) => {
   vEd.addEventListener("pointerdown", guard, true);
   vEd.addEventListener("click", guard, true);
 })();
+</script>
+<script>
+"use strict";
+/* ================= Users, Announcements, Reports (4 Dec 2026) — appended only.
+   Tab plumbing: the handlers above hide the sections they know about; this
+   block shows and hides the three new ones for every tab click, so exactly
+   one section is ever visible. */
+const NEW_TABS = { users: "Users", announcements: "Announcements", reports: "Reports" };
+document.querySelectorAll(".tabs button").forEach((b) => {
+  b.addEventListener("click", () => {
+    const t = b.dataset.tab;
+    Object.keys(NEW_TABS).forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
+    if (!NEW_TABS[t]) return;
+    setPageTitle(NEW_TABS[t]);
+    if (t === "users") loadUsers();
+    if (t === "announcements") loadAnnouncements();
+    if (t === "reports") loadReports();
+  });
+});
+function fmtDay(iso) { return iso ? String(iso).slice(0, 10) : "—"; }
+function fmtDayTime(iso) { return iso ? String(iso).replace("T", " ").slice(0, 16) : "—"; }
+
+/* ---------- Users ---------- */
+let usersCache = [];
+async function loadUsers() {
+  const list = $("usersList");
+  list.innerHTML = '<p class="hint">Loading…</p>';
+  const { data } = await guarded(apiGet("/api/admin/users"));
+  if (!data || !data.ok) {
+    list.innerHTML = '<p class="hint">' +
+      (data && data.message ? data.message : "The user list could not be loaded. Please try again.") + "</p>";
+    $("usersCount").textContent = "";
+    return;
+  }
+  usersCache = data.users || [];
+  renderUsers();
+}
+function renderUsers() {
+  const q = $("userSearch").value.trim().toLowerCase();
+  const list = $("usersList"); list.innerHTML = "";
+  const rows = usersCache.filter((u) => !q ||
+    (u.display_name || "").toLowerCase().includes(q) ||
+    (u.username || "").toLowerCase().includes(q) ||
+    (u.email || "").toLowerCase().includes(q));
+  $("usersCount").textContent = rows.length + " user" + (rows.length === 1 ? "" : "s") +
+    (q ? " matching your search" : "");
+  if (!rows.length) { list.innerHTML = '<p class="hint">No users found.</p>'; return; }
+  rows.forEach((u) => {
+    const d = document.createElement("div"); d.className = "cmt";
+    const meta = document.createElement("div"); meta.className = "meta";
+    const nm = document.createElement("b"); nm.textContent = u.display_name || "Reader";
+    meta.appendChild(nm);
+    if (u.username) {
+      const un = document.createElement("span"); un.textContent = "@" + u.username;
+      meta.appendChild(un);
+    }
+    const badge = document.createElement("span");
+    badge.className = "badge " + (u.blocked ? "blocked" : "live");
+    badge.textContent = u.blocked ? "Blocked" : "Active";
+    meta.appendChild(badge);
+    d.appendChild(meta);
+    const lines = document.createElement("p"); lines.className = "body"; lines.style.fontSize = ".92rem";
+    const login = u.last_login
+      ? fmtDayTime(u.last_login.at) + (u.last_login.ip ? " · IP " + u.last_login.ip : "")
+      : "never";
+    lines.textContent = (u.email || "") +
+      " · Member since " + fmtDay(u.member_since) +
+      " · Last login " + login +
+      (u.has_photo ? " · Has profile photo" : "");
+    d.appendChild(lines);
+    const row = document.createElement("div"); row.className = "rowend";
+    const note = document.createElement("span"); note.className = "hint"; note.style.margin = "0";
+    note.textContent = u.blocked ? "This account cannot like, comment or follow." : "";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small " + (u.blocked ? "ghost" : "danger");
+    btn.textContent = u.blocked ? "Unblock" : "Block";
+    btn.addEventListener("click", async () => {
+      const name = u.display_name || u.email || "this user";
+      const msg = u.blocked
+        ? "Unblock " + name + "? They will be able to like, comment and follow again."
+        : "Block " + name + "? They will no longer be able to like, comment or follow (reading stays open).";
+      if (!confirm(msg)) return;
+      btn.disabled = true;
+      const r = await guarded(apiSend("POST", "/api/admin/users/" + (u.blocked ? "unblock" : "block"), { user_id: u.id }));
+      if (r.data && r.data.ok) { toast(u.blocked ? "User unblocked." : "User blocked."); loadUsers(); }
+      else { toast("That could not be done. Please try again."); btn.disabled = false; }
+    });
+    row.appendChild(note); row.appendChild(btn);
+    d.appendChild(row);
+    list.appendChild(d);
+  });
+}
+$("userSearch").addEventListener("input", renderUsers);
+$("usersRefresh").addEventListener("click", loadUsers);
+
+/* ---------- Announcements ---------- */
+let annEditingId = null;
+async function loadAnnouncements() {
+  const list = $("annList");
+  list.innerHTML = '<p class="hint">Loading…</p>';
+  const { data } = await guarded(apiGet("/api/admin/announcements"));
+  list.innerHTML = "";
+  if (!data || !data.ok) { list.innerHTML = '<p class="hint">The announcements could not be loaded. Please try again.</p>'; return; }
+  if (!data.items.length) { list.innerHTML = '<p class="hint">No announcements yet. Add one above — it stays inactive until you activate it.</p>'; return; }
+  data.items.forEach((a) => {
+    const d = document.createElement("div"); d.className = "cmt";
+    const meta = document.createElement("div"); meta.className = "meta";
+    const badge = document.createElement("span");
+    badge.className = "badge " + (a.active ? "live" : "reported");
+    badge.textContent = a.active ? "Active — showing on the website" : "Inactive";
+    meta.appendChild(badge);
+    const when = document.createElement("span");
+    when.textContent = a.created_at ? new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+    meta.appendChild(when);
+    d.appendChild(meta);
+    const body = document.createElement("p"); body.className = "body"; body.textContent = a.text || "";
+    d.appendChild(body);
+    if (a.url) {
+      const link = document.createElement("p"); link.className = "body"; link.style.fontSize = ".88rem";
+      const anchor = document.createElement("a"); anchor.href = a.url; anchor.target = "_blank"; anchor.rel = "noopener";
+      anchor.textContent = a.url;
+      link.appendChild(anchor);
+      d.appendChild(link);
+    }
+    const row = document.createElement("div"); row.className = "rowend";
+    const left = document.createElement("span"); left.className = "row"; left.style.gap = "8px";
+    const act = document.createElement("button");
+    act.type = "button"; act.className = "btn small " + (a.active ? "ghost" : "");
+    act.textContent = a.active ? "Deactivate" : "Activate";
+    act.addEventListener("click", async () => {
+      const r = await guarded(apiSend("POST", "/api/admin/announcements/" + (a.active ? "deactivate" : "activate"), { id: a.id }));
+      if (r.data && r.data.ok) { toast(a.active ? "Announcement hidden." : "Announcement is live on the website."); loadAnnouncements(); }
+      else toast("That could not be done. Please try again.");
+    });
+    const edit = document.createElement("button");
+    edit.type = "button"; edit.className = "btn ghost small"; edit.textContent = "Edit";
+    edit.addEventListener("click", () => {
+      annEditingId = a.id;
+      $("annText").value = a.text || "";
+      $("annUrl").value = a.url || "";
+      $("annSaveBtn").textContent = "Save changes";
+      $("annCancelEdit").classList.remove("hidden");
+      $("annText").focus();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    left.appendChild(act); left.appendChild(edit);
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn danger small"; del.textContent = "Delete";
+    del.addEventListener("click", async () => {
+      if (!confirm("Delete this announcement permanently?")) return;
+      const r = await guarded(apiSend("POST", "/api/admin/announcements/delete", { id: a.id }));
+      if (r.data && r.data.ok) {
+        toast("Announcement deleted.");
+        if (annEditingId === a.id) resetAnnForm();
+        loadAnnouncements();
+      } else toast("The announcement could not be deleted. Please try again.");
+    });
+    row.appendChild(left); row.appendChild(del);
+    d.appendChild(row);
+    list.appendChild(d);
+  });
+}
+function resetAnnForm() {
+  annEditingId = null;
+  $("annForm").reset();
+  $("annSaveBtn").textContent = "Add announcement";
+  $("annCancelEdit").classList.add("hidden");
+  showErr("annErr", "");
+}
+$("annCancelEdit").addEventListener("click", resetAnnForm);
+$("annForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); showErr("annErr", "");
+  const payload = { text: $("annText").value.trim(), url: $("annUrl").value.trim() };
+  if (!payload.text) { showErr("annErr", "Write the announcement text first."); return; }
+  const r = annEditingId
+    ? await guarded(apiSend("POST", "/api/admin/announcements/update", { id: annEditingId, ...payload }))
+    : await guarded(apiSend("POST", "/api/admin/announcements", payload));
+  if (r.data && r.data.ok) {
+    toast(annEditingId ? "Announcement updated." : "Announcement added — activate it when you are ready.");
+    resetAnnForm();
+    loadAnnouncements();
+  } else showErr("annErr", errText(r.data, "The announcement could not be saved."));
+});
+
+/* ---------- Reports ---------- */
+let reportData = null;
+function pagesTable(el, rows) {
+  el.innerHTML = "";
+  if (!rows || !rows.length) { el.innerHTML = '<p class="hint">No page activity recorded yet.</p>'; return; }
+  const t = document.createElement("table"); t.className = "rtable";
+  const head = document.createElement("tr");
+  head.innerHTML = "<th>Page</th><th class='num'>Views</th><th class='num'>Likes</th><th class='num'>Comments</th>";
+  t.appendChild(head);
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    const slug = document.createElement("td"); slug.className = "slug"; slug.textContent = r.slug || "";
+    const v = document.createElement("td"); v.className = "num"; v.textContent = r.views || 0;
+    const l = document.createElement("td"); l.className = "num"; l.textContent = r.likes || 0;
+    const c = document.createElement("td"); c.className = "num"; c.textContent = r.comments || 0;
+    tr.append(slug, v, l, c);
+    t.appendChild(tr);
+  });
+  el.appendChild(t);
+}
+async function loadReports() {
+  const { data } = await guarded(apiGet("/api/admin/reports"));
+  if (!data || !data.ok) {
+    $("repTopViews").innerHTML = '<p class="hint">The report could not be loaded. Please try again.</p>';
+    return;
+  }
+  reportData = data;
+  const t = data.totals || {};
+  $("repViews").textContent = t.views || 0;
+  $("repLikes").textContent = t.likes || 0;
+  $("repComments").textContent = t.comments || 0;
+  $("repFollows").textContent = t.follows || 0;
+  const rep = (data.commentsByStatus || {}).reported || 0;
+  $("repReported").textContent = rep ? rep + " reported — see Comments" : "";
+  pagesTable($("repTopViews"), data.topByViews);
+  pagesTable($("repTopLikes"), data.topByLikes);
+  const box = $("repLatest"); box.innerHTML = "";
+  const latest = data.latestComments || [];
+  if (!latest.length) box.innerHTML = '<p class="hint">No comments yet.</p>';
+  latest.forEach((c) => {
+    const d = document.createElement("div"); d.className = "cmt";
+    const meta = document.createElement("div"); meta.className = "meta";
+    const nm = document.createElement("b"); nm.textContent = c.name || "Reader";
+    const pg = document.createElement("span"); pg.textContent = "on " + (c.slug || "");
+    const dt = document.createElement("span"); dt.textContent = fmtDay(c.created_at);
+    const badge = document.createElement("span");
+    badge.className = "badge " + (c.status === "reported" ? "reported" : "live");
+    badge.textContent = c.status === "reported" ? "Reported" : "Live";
+    meta.append(nm, pg, dt, badge);
+    const body = document.createElement("p"); body.className = "body"; body.textContent = c.body || "";
+    d.appendChild(meta); d.appendChild(body);
+    box.appendChild(d);
+  });
+}
+$("repRefresh").addEventListener("click", loadReports);
+$("repCsvBtn").addEventListener("click", () => {
+  if (!reportData) { toast("Open the report first — it is still loading."); return; }
+  const bySlug = new Map();
+  [...(reportData.topByViews || []), ...(reportData.topByLikes || [])].forEach((r) => bySlug.set(r.slug, r));
+  const rows = [...bySlug.values()].sort((a, b) => (b.views || 0) - (a.views || 0));
+  const cell = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const csv = ["page,views,likes,comments"]
+    .concat(rows.map((r) => [cell(r.slug), r.views || 0, r.likes || 0, r.comments || 0].join(",")))
+    .join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mundarisamaj-report-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Report downloaded ✓");
+});
 </script>
 </body>
 </html>

@@ -592,6 +592,75 @@ function menuBehaviour() {
     document.querySelectorAll(".newmenu[open], .mobilemenu[open]").forEach(function (d) { d.open = false; });
   });
 
+  /* ---------- announcement banner ----------
+     One slim notice at the very top of every page, set from the
+     admin panel (Announcements). It is fetched once per page load;
+     a reader who closes it does not see that same announcement
+     again. While it shows, the floating header is pushed down by
+     the banner's height so the two never overlap. If the fetch
+     fails, the page is left exactly as it was. */
+  var ANN_CSS = [
+    ".msa-annbar{position:fixed;top:0;left:0;right:0;z-index:1500;background:#f4f2ec;color:#202823;",
+    "border-bottom:1px solid rgba(32,40,35,.14);box-shadow:0 6px 18px -12px rgba(20,30,25,.35);",
+    "font:500 .92rem/1.45 Inter,system-ui,sans-serif;padding:9px 46px 9px 16px;text-align:center}",
+    ".msa-annbar a{color:#c24e12;font-weight:600;text-decoration:underline;text-underline-offset:3px}",
+    ".msa-annbar .msa-ann-x{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:30px;height:30px;",
+    "border-radius:50%;border:1px solid rgba(32,40,35,.25);background:transparent;color:#202823;cursor:pointer;",
+    "font-size:.85rem;line-height:1;padding:0}",
+    "body.msa-ann-on .newmast,body.msa-ann-on header.mast{top:calc(10px + var(--msa-ann-h,38px))}",
+    "body.msa-ann-on header.top{top:var(--msa-ann-h,38px)}",
+    "body.msa-ann-on .vframe.pin{top:var(--msa-ann-h,38px)}"
+  ].join("");
+
+  function announcementStart() {
+    if (window.__msaAnnInit) return;
+    window.__msaAnnInit = true;
+    fetch("/api/announcement")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok || !d.announcement || !document.body) return;
+        var ann = d.announcement;
+        var dismissed = "";
+        try { dismissed = localStorage.getItem("ms_ann_dismissed") || ""; } catch (e) { /* ignore */ }
+        if (dismissed === String(ann.id)) return;
+        if (!document.getElementById("msa-ann-style")) {
+          var st = document.createElement("style");
+          st.id = "msa-ann-style";
+          st.textContent = ANN_CSS;
+          document.head.appendChild(st);
+        }
+        var bar = document.createElement("div");
+        bar.className = "msa-annbar";
+        bar.setAttribute("role", "note");
+        if (ann.url) {
+          var a = document.createElement("a");
+          a.href = ann.url;
+          a.textContent = ann.text;
+          bar.appendChild(a);
+        } else {
+          var sp = document.createElement("span");
+          sp.textContent = ann.text;
+          bar.appendChild(sp);
+        }
+        var x = document.createElement("button");
+        x.type = "button";
+        x.className = "msa-ann-x";
+        x.setAttribute("aria-label", "Dismiss announcement");
+        x.textContent = "✕";
+        x.addEventListener("click", function () {
+          try { localStorage.setItem("ms_ann_dismissed", String(ann.id)); } catch (e) { /* ignore */ }
+          bar.remove();
+          document.body.classList.remove("msa-ann-on");
+          document.documentElement.style.removeProperty("--msa-ann-h");
+        });
+        bar.appendChild(x);
+        document.body.appendChild(bar);
+        document.documentElement.style.setProperty("--msa-ann-h", bar.offsetHeight + "px");
+        document.body.classList.add("msa-ann-on");
+      })
+      .catch(function () { /* no banner — the page stays exactly as it was */ });
+  }
+
   /* ---------- public face ---------- */
 
   window.MSAccount = {
@@ -617,6 +686,7 @@ function menuBehaviour() {
 
   autoCancelDeletion();
   noteLogin();
+  announcementStart();
   menuBehaviour(); headerBehaviour();
   setTimeout(function () { menuBehaviour(); headerBehaviour(); }, 1500);
   setTimeout(function () { menuBehaviour(); headerBehaviour(); }, 3500);

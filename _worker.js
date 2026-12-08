@@ -2265,6 +2265,8 @@ function withSecurityHeaders(res, path) {
   const out = new Response(res.body, res);
   out.headers.set("x-content-type-options", "nosniff");
   out.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  out.headers.set("permissions-policy", "geolocation=(), microphone=(), camera=()");
+  if (!(path === "/admin" || path.startsWith("/api/admin"))) out.headers.set("x-frame-options", "SAMEORIGIN");
   if (path === "/admin" || path.startsWith("/api/admin")) {
     // The admin panel must never be framed by another site (clickjacking).
     out.headers.set("x-frame-options", "DENY");
@@ -2353,7 +2355,9 @@ export default {
       const SECT = { dictionary:"/language/dictionary/", script:"/language/script/", grammar:"/language/grammar/", learn:"/language/learn/", history:"/heritage/history/", people:"/heritage/people/", movement:"/heritage/movement/", society:"/heritage/society/", odisha:"/heritage/odisha/", articles:"/library/articles/", books:"/library/books/", stories:"/library/stories/", library:"/library/", resources:"/library/resources/", videos:"/media/videos/", gallery:"/media/gallery/", photo:"/media/gallery/", instagram:"/media/instagram/", community:"/about/community/", festivals:"/culture/festivals/", sarhul:"/culture/festivals/sarhul/", karam:"/culture/festivals/karam/", phagu:"/culture/festivals/phagu/", "mage-parab":"/culture/festivals/mage-parab/", sohrai:"/culture/festivals/sohrai/", discover:"/search/", about:"/about/", contribute:"/contribute/", search:"/search/", culture:"/culture/", language:"/language/" };
       const ITEM = { article:"/library/articles/", story:"/library/stories/", gallery:"/media/gallery/", videos:"/media/videos/", books:"/library/books/" };
       const QPAGE = { "/article.html":"/library/articles/", "/article":"/library/articles/", "/stories.html":"/library/stories/", "/stories":"/library/stories/", "/photo.html":"/media/gallery/", "/photo":"/media/gallery/", "/videos.html":"/media/videos/", "/videos":"/media/videos/", "/books.html":"/library/books/", "/books":"/library/books/", "/news.html":"/news/", "/news":"/news/" };
-      if (qid && QPAGE[path]) {
+      if (path === "/privacy-policy" || path === "/privacy-policy/") {
+        res = Response.redirect(new URL("/privacy/", url.origin), 301);
+      } else if (qid && QPAGE[path]) {
         res = Response.redirect(new URL(QPAGE[path] + encodeURIComponent(qid) + "/", url.origin), 301);
       } else if (seg.length === 2 && ITEM[seg[0]]) {
         res = Response.redirect(new URL(ITEM[seg[0]] + seg[1] + "/", url.origin), 301);

@@ -304,6 +304,17 @@ Usi shaam poori-site audit (144 pages, mobile + desktop) ke baad ek chhota fix b
 ## v99 — 27 November 2026, 07:16 PM IST
 Gallery ab Instagram-style photo feed hai (user ka order): har photo ek post hai — neeche chhota caption (sirf photo ka title), uske upar EK line mein Like ♥, Comment 💬, Share ↗ aur side mein Details. Photo par double-tap = like (bada dil ubhar kar aata hai); single tap ya Details par popup khulta hai — us photo ki poori details, credit, Like/Share, aur wahin comments padhna-likhna sab. Gallery page ka purana alag Like/Comment block hata diya (ab har photo ka apna hai). Photo pages aur article pages ke Like wale hisse mein Share button bhi jod diya. Naya file: assets/js/feed.js. Local test: 16/16 pass.
 
+## v101 — Fix Pack (safe fixes) — 8 December 2026
+
+- New branded 404 page in the current site design, with archive search and collection links (replaces the bare Next.js error screen).
+- Per-page social share images: 142 pages now share their own photo (1200x630 Cloudinary crop) instead of one shared image; og:image width/height declared.
+- Structured data (JSON-LD) on 143 pages: Organization (home), FAQPage with the 8 real questions (FAQ), DefinedTermSet (dictionary), Article (28 articles), Book (books), BreadcrumbList (all inner pages). No invented dates.
+- Encyclopaedia Mundarica volumes 3, 5 and 9: 'Not yet digitised' stub pages (noindex) asking readers for copies; Books hub now lists volumes in numeric order 1-10.
+- Admin panel: stale setup sentence removed.
+- Worker: Permissions-Policy header, X-Frame-Options SAMEORIGIN on public pages, and /privacy-policy now 301-redirects to /privacy/.
+- _headers: /admin/* noindex + no-store.
+- Sitemap regenerated: lastmod now reflects each page's real change date.
+
 ## v100 — 27 November 2026, 09:56 PM IST
 Poori website ka naya "Community Archive" design (user ne GPT-6 Astra se banwaya aur final kiya): halki cream background, kaale bade headlines, narangi-laal accent, saari photos black-and-white style mein, naya masthead har page par, homepage par photo slideshow (3 photos, FIG. captions ke saath) + Collections grid + Sohrai feature, aur ek naya /explore/ page. Astra ke package mein kuch features gayab the, woh Mira ne wapas jode: (1) LOGIN — Astra ne main.js se account loader hata diya tha, restore kiya; account.js ab dono naye mastheads (inner pages + homepage) mein "My Account" entry deta hai; homepage/explore par login ek chhote bridge script se chalta hai. (2) Homepage par Bani greeting band (Johar! Jay Mundari! Bani script ke saath) header ke neeche. (3) Analytics + cookie consent naye pages par. (4) Homepage ke SEO/social meta tags aur site ka title wapas. (5) Photos dobara Cloudinary se (Astra ne local /photos/ path bana diye the) — isliye GitHub par koi binary file nahi gayi. Admin panel bilkul untouched. Local test: 18/18 pass (homepage slideshow + login, gallery feed + sign-in like, article engage, account page, admin).
 

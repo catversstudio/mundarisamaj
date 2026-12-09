@@ -54,3 +54,17 @@ document.querySelectorAll('.sec .card,.band .wrap').forEach(function(el){el.clas
 
 /* Reader accounts: the shared account script (sign-in popup, My Account menu entry). */
 (function(){if(window.MSAccount)return;var t=document.querySelector('script[src*="assets/js/main.js"]');if(!t)return;var s=document.createElement('script');s.src=t.getAttribute('src').replace(/main\.js(\?.*)?$/,'account.js');document.head.appendChild(s)})();
+
+/* Scroll reveal (v102): sections and cards ease in as they arrive. */
+(function(){if(window.__MSMotion)return;window.__MSMotion=1;
+if(!("IntersectionObserver" in window))return;
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+function init(){
+ var els=document.querySelectorAll("section,.card,.collection,.feature,figure,.story");
+ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}})},{threshold:.12,rootMargin:"0px 0px -6% 0px"});
+ var n=0;els.forEach(function(el){
+  if(el.closest("header,footer,nav")||el.closest(".vwatch"))return;
+  el.classList.add("rv");el.style.transitionDelay=Math.min(n++%4,3)*70+"ms";io.observe(el);});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();

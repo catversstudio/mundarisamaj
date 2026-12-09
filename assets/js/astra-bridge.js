@@ -56,15 +56,15 @@
      first, then Library, Script & Our Language, Culture and Gallery;
      the rest follow by importance. Every tile is one whole link. */
   var CATS = [
-    ["Music & Videos", "/media/videos/", "mandar-drum", "Songs and films to watch and learn"],
-    ["Library", "/library/", "mundari-samaj/books/mundari-primer-ciil-cover", "Books, articles and stories"],
-    ["Script & Our Language", "/language/", "mundari-bani-script-chart", "Bani script, words and learning"],
-    ["Culture", "/culture/", "karam-festival", "Festivals, art and traditions"],
-    ["Gallery", "/media/gallery/", "sarhul-dance-ranchi", "Photographs from the community"],
-    ["Heritage", "/heritage/", "netarhat", "People, places and history"],
-    ["News & Updates", "/news/", "nag-birthday-celebration-01", "Community news and the language movement"],
-    ["Media", "/media/", "adiwasi-dance-khunti", "Videos, photos and our Instagram"],
-    ["About Us", "/about/", "sarhul-sarna-grove", "Who we are and what we do"]
+    ["Music & Videos", "/media/videos/", "mandar-drum", "Songs and films to watch and learn", "1,370 videos"],
+    ["Library", "/library/", "mundari-samaj/books/mundari-primer-ciil-cover", "Books, articles and stories", "36 books \u00b7 28 articles"],
+    ["Script & Our Language", "/language/", "mundari-bani-script-chart", "Bani script, words and learning", "27 letters \u00b7 128 words"],
+    ["Culture", "/culture/", "karam-festival", "Festivals, art and traditions", "Mage \u00b7 Sohrai \u00b7 Karam"],
+    ["Gallery", "/media/gallery/", "sarhul-dance-ranchi", "Photographs from the community", "13 photographs"],
+    ["Heritage", "/heritage/", "netarhat", "People, places and history", "People \u00b7 Places \u00b7 History"],
+    ["News & Updates", "/news/", "nag-birthday-celebration-01", "Community news and the language movement", "7 news stories"],
+    ["Media", "/media/", "adiwasi-dance-khunti", "Videos, photos and our Instagram", "Videos \u00b7 Photos \u00b7 Instagram"],
+    ["About Us", "/about/", "sarhul-sarna-grove", "Who we are and what we do", "A Catvers Studio project"]
   ];
   function addCats() {
     if (location.pathname !== "/" && location.pathname !== "/index.html") return;
@@ -78,7 +78,7 @@
     CATS.forEach(function (c) {
       html += '<a class="ac-tile" href="' + c[1] + '">' +
         '<img loading="lazy" src="https://res.cloudinary.com/lkgpy2ls/image/upload/f_auto,q_auto/' + c[2] + '.jpg" alt="">' +
-        '<span class="ac-txt"><b>' + c[0] + '</b><small>' + c[3] + "</small></span></a>";
+        '<span class="ac-glass"><b>' + c[0] + '</b><span class="ac-bar"></span><small>' + c[3] + '</small><span class="ac-row"><span class="ac-tag">' + c[4] + '</span><span class="ac-arr">\u2197</span></span></span></a>';
     });
     sec.innerHTML = html + "</div>";
     orig.parentNode.insertBefore(sec, orig);
@@ -154,194 +154,8 @@
     });
   }
 
-  /* Silk page: the hero photo hangs like a cloth. It is pinned
-     along the top, stirs gently in a breeze, and a visitor can
-     grab and pull it with a finger or the mouse — the fabric
-     stretches, swings and settles back (the owner's pick from
-     the FAROS-style effects reel, 3 Dec 2026). The slideshow
-     keeps running underneath: when the photo changes, the cloth
-     takes the new photo as its fabric. If anything fails — no
-     canvas, the photo cannot be drawn, reduced motion — the
-     plain photo simply stays, exactly as before. */
-  var silkOn = false, silkTries = 0;
-  function silkStart() {
-    if (silkOn) return;
-    var img = document.querySelector("section.front img.plate");
-    if (!img || !img.parentNode) return;
-    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var parent = img.parentNode;
-    var W = img.offsetWidth, H = img.offsetHeight;
-    if (W < 200 || H < 120) { // hero not laid out yet — retry a few times
-      if (silkTries++ < 12) setTimeout(silkStart, 400);
-      return;
-    }
-    silkOn = true;
 
-    var canvas = document.createElement("canvas");
-    canvas.className = "silk-cloth";
-    canvas.setAttribute("aria-hidden", "true");
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    canvas.style.cssText = "position:absolute;left:" + img.offsetLeft + "px;top:" + img.offsetTop +
-      "px;width:" + W + "px;height:" + H + "px;z-index:3;touch-action:pan-y;cursor:grab;border-radius:inherit";
-    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
-    parent.appendChild(canvas);
-    var ctx = canvas.getContext("2d");
-    ctx.scale(dpr, dpr);
-
-    var COLS = 22, ROWS = 14;
-    var sx = W / COLS, sy = H / ROWS;
-    var pts = [], cons = [];
-    function P(x, y, pinned) { return { x: x, y: y, px: x, py: y, ox: x, oy: y, pin: pinned }; }
-    for (var r = 0; r <= ROWS; r++) for (var c = 0; c <= COLS; c++)
-      pts.push(P(c * sx, r * sy, r === 0));
-    function idx(c, r) { return r * (COLS + 1) + c; }
-    for (var r2 = 0; r2 <= ROWS; r2++) for (var c2 = 0; c2 <= COLS; c2++) {
-      if (c2 < COLS) cons.push([idx(c2, r2), idx(c2 + 1, r2), sx]);
-      if (r2 < ROWS) cons.push([idx(c2, r2), idx(c2, r2 + 1), sy]);
-    }
-
-    var tex = null, texReady = false;
-    function loadTex(src) {
-      var t = new Image();
-      t.crossOrigin = "anonymous";
-      t.onload = function () {
-        tex = t; texReady = true;
-        img.style.visibility = "hidden";
-      };
-      t.onerror = function () { if (!texReady) { canvas.remove(); img.style.visibility = ""; silkOn = false; } };
-      t.src = src;
-    }
-    loadTex(img.getAttribute("src") || img.src);
-    new MutationObserver(function () { loadTex(img.getAttribute("src") || img.src); })
-      .observe(img, { attributes: true, attributeFilter: ["src"] });
-
-    var drag = null;
-    function toLocal(e) {
-      var b = canvas.getBoundingClientRect();
-      return { x: e.clientX - b.left, y: e.clientY - b.top };
-    }
-    canvas.addEventListener("pointerdown", function (e) {
-      var m = toLocal(e), best = null, bd = 1e9;
-      for (var i = 0; i < pts.length; i++) {
-        var d = (pts[i].x - m.x) * (pts[i].x - m.x) + (pts[i].y - m.y) * (pts[i].y - m.y);
-        if (d < bd) { bd = d; best = i; }
-      }
-      drag = { i: best, x: m.x, y: m.y };
-      canvas.setPointerCapture(e.pointerId);
-      canvas.style.cursor = "grabbing";
-    });
-    canvas.addEventListener("pointermove", function (e) {
-      if (!drag) return;
-      var m = toLocal(e);
-      drag.x = m.x; drag.y = m.y;
-    });
-    function endDrag() { drag = null; canvas.style.cursor = "grab"; }
-    canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", endDrag);
-
-    var visible = true;
-    if (window.IntersectionObserver) new IntersectionObserver(function (en) {
-      visible = en[0].isIntersecting;
-    }, { threshold: 0.02 }).observe(canvas);
-
-    function tri(x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
-      var mx = (x0 + x1 + x2) / 3, my = (y0 + y1 + y2) / 3, g = 0.35;
-      x0 += (x0 > mx ? g : -g) * 0.5;
-      y0 += (y0 > my ? g : -g) * 0.5;
-      x1 += (x1 > mx ? g : -g) * 0.5;
-      y1 += (y1 > my ? g : -g) * 0.5;
-      x2 += (x2 > mx ? g : -g) * 0.5;
-      y2 += (y2 > my ? g : -g) * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
-      ctx.closePath(); ctx.clip();
-      var den = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1);
-      if (!den) return;
-      var a = (x0 * (v1 - v2) + x1 * (v2 - v0) + x2 * (v0 - v1)) / den;
-      var b = (y0 * (v1 - v2) + y1 * (v2 - v0) + y2 * (v0 - v1)) / den;
-      var cc = (x0 * (u2 - u1) + x1 * (u0 - u2) + x2 * (u1 - u0)) / den;
-      var dd = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / den;
-      var ee = (x0 * (u1 * v2 - u2 * v1) + x1 * (u2 * v0 - u0 * v2) + x2 * (u0 * v1 - u1 * v0)) / den;
-      var ff = (y0 * (u1 * v2 - u2 * v1) + y1 * (u2 * v0 - u0 * v2) + y2 * (u0 * v1 - u1 * v0)) / den;
-      ctx.setTransform(a * dpr, b * dpr, cc * dpr, dd * dpr, ee * dpr, ff * dpr);
-      ctx.drawImage(tex, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    var t0 = Date.now();
-    function frame() {
-      requestAnimationFrame(frame);
-      if (!texReady || !visible || document.hidden) return;
-      var t = (Date.now() - t0) / 1000;
-      var wind = Math.sin(t * 0.9) * 0.05 + Math.sin(t * 2.3) * 0.02;
-      var i, p;
-      for (i = 0; i < pts.length; i++) {
-        p = pts[i];
-        if (p.pin) { p.x = p.ox; p.y = p.oy; p.px = p.ox; p.py = p.oy; continue; }
-        var depth = p.oy / H;
-        var fx = wind * depth * (0.6 + 0.4 * Math.sin(t * 1.7 + p.ox * 0.02));
-        var vx = (p.x - p.px) * 0.965, vy = (p.y - p.py) * 0.965;
-        p.px = p.x; p.py = p.y;
-        p.x += vx + fx;
-        p.y += vy + 0.42;
-      }
-      if (drag) {
-        var dp = pts[drag.i];
-        dp.x += (drag.x - dp.x) * 0.6;
-        dp.y += (drag.y - dp.y) * 0.6;
-        dp.px = dp.x; dp.py = dp.y;
-        for (i = 0; i < pts.length; i++) {
-          if (i === drag.i) continue;
-          var ddx = pts[i].ox - dp.ox, ddy = pts[i].oy - dp.oy;
-          var dist = Math.sqrt(ddx * ddx + ddy * ddy);
-          var R = sx * 3.2;
-          if (dist < R && !pts[i].pin) {
-            var k = (1 - dist / R) * 0.28;
-            pts[i].x += (drag.x - dp.ox) * k * 0.4;
-            pts[i].y += (drag.y - dp.oy) * k * 0.4;
-          }
-        }
-      }
-      for (var it = 0; it < 2; it++) for (i = 0; i < cons.length; i++) {
-        var c1 = pts[cons[i][0]], c2p = pts[cons[i][1]], rest = cons[i][2];
-        var dx = c2p.x - c1.x, dy = c2p.y - c1.y;
-        var d = Math.sqrt(dx * dx + dy * dy) || 0.0001;
-        var diff = (d - rest) / d * 0.5;
-        if (!c1.pin) { c1.x += dx * diff; c1.y += dy * diff; }
-        if (!c2p.pin) { c2p.x -= dx * diff; c2p.y -= dy * diff; }
-      }
-      var iw = tex.naturalWidth || tex.width, ih = tex.naturalHeight || tex.height;
-      ctx.clearRect(0, 0, W, H);
-      for (var r3 = 0; r3 < ROWS; r3++) for (var c3 = 0; c3 < COLS; c3++) {
-        var p0 = pts[idx(c3, r3)], p1 = pts[idx(c3 + 1, r3)], p2 = pts[idx(c3, r3 + 1)], p3 = pts[idx(c3 + 1, r3 + 1)];
-        var u0 = c3 / COLS * iw, u1 = (c3 + 1) / COLS * iw;
-        var v0 = r3 / ROWS * ih, v1 = (r3 + 1) / ROWS * ih;
-        ctx.save();
-        tri(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, u0, v0, u1, v0, u0, v1);
-        ctx.restore();
-        ctx.save();
-        tri(p1.x, p1.y, p3.x, p3.y, p2.x, p2.y, u1, v0, u1, v1, u0, v1);
-        ctx.restore();
-      }
-    }
-    requestAnimationFrame(frame);
-
-    var rzT = null;
-    window.addEventListener("resize", function () {
-      clearTimeout(rzT);
-      rzT = setTimeout(function () {
-        canvas.remove();
-        img.style.visibility = "";
-        silkOn = false;
-        silkStart();
-      }, 250);
-    });
-    window.__SILK__ = { points: pts, canvas: canvas };
-  }
-
-  function ensure() { addBand(); addAccountLink(); addCats(); heroStart(); silkStart(); }
+  function ensure() { addBand(); addAccountLink(); addCats(); heroStart(); }
   function init() {
     var font = document.createElement("link");
     font.rel = "stylesheet";
@@ -380,13 +194,16 @@
       "@media(min-width:760px){.ac-stack{grid-template-columns:repeat(2,1fr)}}" +
       "@media(min-width:1100px){.ac-stack{grid-template-columns:repeat(3,1fr)}}" +
       ".ac-tile{position:relative;display:block;aspect-ratio:1/1;border-radius:16px;overflow:hidden;text-decoration:none;background:#20211e}" +
-      ".ac-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}" +
-      ".ac-tile::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(0,0,0,.74))}" +
-      ".ac-txt{position:absolute;left:18px;right:18px;bottom:16px;z-index:1;color:#fff;display:block}" +
-      ".ac-txt b{display:block;font-family:Arial,Helvetica,sans-serif;font-size:1.35rem;letter-spacing:-.02em;line-height:1.15}" +
-      ".ac-txt small{display:block;margin-top:4px;font-size:.86rem;color:rgba(255,255,255,.85)}";
+      ".ac-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:blur(1.6px) saturate(1.08);transform:scale(1.05);transition:filter .5s ease,transform .5s ease}" +
+      ".ac-tile:hover img{filter:blur(0) saturate(1.05);transform:scale(1.02)}" +
+      ".ac-glass{position:absolute;left:12px;right:12px;bottom:12px;z-index:1;color:#fff;display:block;background:rgba(24,20,12,.34);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);border:1px solid rgba(255,255,255,.35);border-radius:13px;padding:12px 15px}" +
+      ".ac-glass b{display:block;font-family:Arial,Helvetica,sans-serif;font-size:1.28rem;letter-spacing:-.02em;line-height:1.15}" +
+      ".ac-bar{display:block;width:38px;height:3.5px;border-radius:2px;background:#ed522f;margin:6px 0}" +
+      ".ac-glass small{display:block;font-size:.84rem;color:rgba(255,255,255,.93)}" +
+      ".ac-row{display:flex;align-items:center;margin-top:9px}" +
+      ".ac-tag{background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.55));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.65);box-shadow:inset 0 1px 1px rgba(255,255,255,.9),inset 0 -2px 4px rgba(255,255,255,.25),0 4px 10px rgba(10,8,4,.25);color:#16130c;font-size:.72rem;font-weight:700;padding:5px 11px;border-radius:999px}" +
+      ".ac-arr{margin-left:auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:#fff;background:linear-gradient(180deg,rgba(255,140,105,.78),rgba(237,82,47,.55));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.5);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -3px 6px rgba(160,40,10,.35),0 5px 12px rgba(10,8,4,.3)}";
     document.head.appendChild(style);
-    loadScript("/assets/js/analytics.js");
     loadScript("/assets/js/account.js");
     ensure();
     // One rebuild can follow hydration; keep the pieces in place.
@@ -398,4 +215,18 @@
   }
   if (document.readyState === "complete") setTimeout(init, 700);
   else window.addEventListener("load", function () { setTimeout(init, 700); });
+})();
+
+/* Scroll reveal (v102): sections and cards ease in as they arrive. */
+(function(){if(window.__MSMotion)return;window.__MSMotion=1;
+if(!("IntersectionObserver" in window))return;
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+function init(){
+ var els=document.querySelectorAll("section,.card,.collection,.feature,figure,.story");
+ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}})},{threshold:.12,rootMargin:"0px 0px -6% 0px"});
+ var n=0;els.forEach(function(el){
+  if(el.closest("header,footer,nav")||el.closest(".vwatch"))return;
+  el.classList.add("rv");el.style.transitionDelay=Math.min(n++%4,3)*70+"ms";io.observe(el);});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
